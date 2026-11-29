@@ -16,3 +16,5 @@ key.properties
 # Entorno virtual de Python
 backend/venv/
 __pycache__/
+# Contraseña de MySQL (no se sube)
+backend/credenciales.py
