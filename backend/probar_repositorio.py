@@ -3,7 +3,7 @@
 # Crea datos de prueba, los consulta y al final los borra.
 # Uso: python probar_repositorio.py
 # =============================================================
-
+import logging
 from datetime import date
 
 from database import SessionLocal, engine
@@ -36,9 +36,10 @@ try:
     #    verás UN solo SELECT con LEFT OUTER JOIN (sin problema N+1).
     print("3) Consulta SQL que hace joinedload:")
     db.expire_all()  # Olvida lo que tenía en memoria para que sí consulte a MySQL.
-    engine.echo = True
+    logging.basicConfig()
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO)   # Muestra el SQL
     lista = personas.listar_por_usuario(usuario.id)
-    engine.echo = False
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)  # Lo vuelve a ocultar
 
     for persona in lista:
         dto = PersonaResponseDTO.from_orm_model(persona)
