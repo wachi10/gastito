@@ -1,28 +1,38 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'; // NUEVO (paso 11)
+import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'data/categoria_repository.dart'; // NUEVO (paso 12)
 import 'rutas.dart';
 import 'screens/ajustes_screen.dart';
+import 'screens/categoria_form_screen.dart'; // NUEVO (paso 12)
+import 'screens/categorias_screen.dart'; // NUEVO (paso 12)
 import 'screens/detalle_movimiento_screen.dart';
-import 'screens/deuda_form_screen.dart'; // NUEVO (paso 11)
+import 'screens/deuda_form_screen.dart';
 import 'screens/lista_movimientos_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/nuevo_movimiento_screen.dart';
-import 'screens/persona_detalle_screen.dart'; // NUEVO (paso 11)
-import 'screens/persona_form_screen.dart'; // NUEVO (paso 11)
-import 'screens/personas_screen.dart'; // NUEVO (paso 11)
+import 'screens/persona_detalle_screen.dart';
+import 'screens/persona_form_screen.dart';
+import 'screens/personas_screen.dart';
 import 'screens/resumen_screen.dart';
 import 'services/preferencias_service.dart';
 import 'tema.dart';
 
 /// Punto de entrada de Gastito.
-///
-/// Antes de abrir la app revisamos si hay una sesión guardada,
-/// para decidir si se muestra el login o la lista.
 Future<void> main() async {
-  // Necesario para usar SharedPreferences antes de runApp.
+  // Necesario para usar SharedPreferences y SQLite antes de runApp.
   WidgetsFlutterBinding.ensureInitialized();
 
+  // NUEVO (paso 12): carga las categorías personalizadas desde SQLite.
+  // Aquí también se ejecuta la migración a la versión 2 la primera vez.
+  // Si fallara, la app sigue funcionando solo con las predeterminadas.
+  try {
+    await CategoriaRepository().cargarEnCatalogo();
+  } catch (error) {
+    debugPrint('[main] No se pudieron cargar las categorías: $error');
+  }
+
+  // Revisamos si hay una sesión guardada para decidir la primera pantalla.
   final sesion = await PreferenciasService().obtenerSesion();
   runApp(GastitoApp(haySesion: sesion != null));
 }
@@ -39,7 +49,7 @@ class GastitoApp extends StatelessWidget {
       debugShowCheckedModeBanner: false, // Quita la etiqueta "DEBUG".
       theme: TemaApp.tema,
 
-      // NUEVO (paso 11): app en español (calendario, botones del sistema, etc.).
+      // App en español (calendario, botones del sistema, etc.).
       locale: const Locale('es', 'MX'),
       supportedLocales: const [Locale('es', 'MX')],
       localizationsDelegates: const [
@@ -74,11 +84,13 @@ class GastitoApp extends StatelessWidget {
         Rutas.resumen: (context) => const ResumenScreen(),
         Rutas.ajustes: (context) => const AjustesScreen(),
         Rutas.login: (context) => const LoginScreen(),
-        // NUEVO (paso 11)
         Rutas.personas: (context) => const PersonasScreen(),
         Rutas.personaForm: (context) => const PersonaFormScreen(),
         Rutas.personaDetalle: (context) => const PersonaDetalleScreen(),
         Rutas.deudaForm: (context) => const DeudaFormScreen(),
+        // NUEVO (paso 12)
+        Rutas.categorias: (context) => const CategoriasScreen(),
+        Rutas.categoriaForm: (context) => const CategoriaFormScreen(),
       },
     );
   }

@@ -10,9 +10,13 @@ class Rutas {
   static const String ajustes = '/ajustes';
   static const String login = '/login';
 
-  // NUEVO (paso 11): personas y deudas.
+  // Personas y deudas (paso 11).
   static const String personas = '/personas';
   static const String personaForm = '/personas/formulario';
   static const String personaDetalle = '/personas/detalle';
   static const String deudaForm = '/deudas/formulario';
+
+  // NUEVO (paso 12): categorías.
+  static const String categorias = '/categorias';
+  static const String categoriaForm = '/categorias/formulario';
 }

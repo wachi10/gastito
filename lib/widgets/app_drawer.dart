@@ -56,7 +56,13 @@ class AppDrawer extends StatelessWidget {
               texto: 'Resumen por categoría',
               ruta: Rutas.resumen,
             ),
-            // NUEVO (paso 11): personas y deudas.
+            // NUEVO (paso 12): categorías.
+            _opcion(
+              context,
+              icono: Icons.grid_view_outlined,
+              texto: 'Categorías',
+              ruta: Rutas.categorias,
+            ),
             _opcion(
               context,
               icono: Icons.people_outline,
