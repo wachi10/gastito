@@ -7,5 +7,6 @@ class Rutas {
   static const String nuevo = '/nuevo';
   static const String detalle = '/detalle';
   static const String resumen = '/resumen';
-  static const String ajustes = '/ajustes'; // NUEVO (paso 9)
+  static const String ajustes = '/ajustes';
+  static const String login = '/login'; // NUEVO (paso 10)
 }

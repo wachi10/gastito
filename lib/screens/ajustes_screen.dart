@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../data/api_cliente.dart';
+import '../models/usuario.dart';
+import '../rutas.dart';
 import '../services/preferencias_service.dart';
 import '../tema.dart';
 
-/// Ajustes de la app. Por ahora: la dirección del servidor.
-/// (Más adelante: cuenta, respaldo y exportar a CSV.)
+/// Ajustes de la app: dirección del servidor y cuenta.
+/// (Más adelante: respaldo y exportar a CSV.)
 class AjustesScreen extends StatefulWidget {
   const AjustesScreen({super.key});
 
@@ -24,11 +26,13 @@ class _AjustesScreenState extends State<AjustesScreen> {
   bool? _conectado; // null = todavía no se ha probado.
   String _mensajeEstado = '';
 
+  Usuario? _usuario; // NUEVO (paso 10): la sesión actual (null si no hay).
+
   @override
   void initState() {
     super.initState();
     _urlController = TextEditingController();
-    _cargarUrl();
+    _cargarDatos();
   }
 
   @override
@@ -37,11 +41,18 @@ class _AjustesScreenState extends State<AjustesScreen> {
     super.dispose();
   }
 
-  Future<void> _cargarUrl() async {
+  /// Lee de SharedPreferences la dirección del servidor y la sesión.
+  Future<void> _cargarDatos() async {
     final url = await _preferencias.obtenerUrlServidor();
+    final usuario = await _preferencias.obtenerSesion();
     if (!mounted) return;
-    _urlController.text = url;
+    setState(() {
+      _urlController.text = url;
+      _usuario = usuario;
+    });
   }
+
+  // ---------------- Servidor ----------------
 
   String? _validarUrl(String? texto) {
     if (texto == null || texto.trim().isEmpty) {
@@ -86,6 +97,38 @@ class _AjustesScreenState extends State<AjustesScreen> {
     }
   }
 
+  // ---------------- NUEVO (paso 10): Cuenta ----------------
+
+  Future<void> _cerrarSesion() async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (contextoDialogo) => AlertDialog(
+        title: const Text('¿Cerrar sesión?'),
+        content: const Text(
+            'Tus movimientos guardados en este celular no se borran.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contextoDialogo, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(contextoDialogo, true),
+            style: TextButton.styleFrom(foregroundColor: TemaApp.rojoSuave),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true) return;
+
+    await _preferencias.cerrarSesion();
+    if (!mounted) return;
+    // Volvemos al login y borramos la pila: "Atrás" ya no regresa a la app.
+    Navigator.pushNamedAndRemoveUntil(context, Rutas.login, (ruta) => false);
+  }
+
+  // ---------------- Interfaz ----------------
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -93,15 +136,10 @@ class _AjustesScreenState extends State<AjustesScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          // --- Servidor ---
           _etiqueta('Servidor'),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: TemaApp.borde),
-            ),
-            child: Form(
+          _tarjeta(
+            Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,11 +179,79 @@ class _AjustesScreenState extends State<AjustesScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 24),
 
-          // PASO 10: aquí irá la sección "Cuenta" (usuario y cerrar sesión).
+          // --- NUEVO (paso 10): Cuenta ---
+          _etiqueta('Cuenta'),
+          _tarjeta(_seccionCuenta()),
+
           // PASO 13: aquí irán "Respaldo" y "Exportar a CSV".
         ],
       ),
+    );
+  }
+
+  Widget _seccionCuenta() {
+    final usuario = _usuario;
+    if (usuario == null) {
+      return const Text(
+        'No has iniciado sesión.',
+        style: TextStyle(color: TemaApp.textoSecundario),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            // Círculo con la inicial del nombre.
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: TemaApp.verde.withValues(alpha: 0.12),
+              child: Text(
+                usuario.nombre.isNotEmpty ? usuario.nombre[0].toUpperCase() : '?',
+                style: const TextStyle(
+                  color: TemaApp.verde,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    usuario.nombre,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: TemaApp.textoPrincipal,
+                    ),
+                  ),
+                  Text(
+                    usuario.correo,
+                    style: const TextStyle(color: TemaApp.textoSecundario),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: _cerrarSesion,
+          icon: const Icon(Icons.logout),
+          label: const Text('Cerrar sesión'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: TemaApp.rojoSuave,
+            side: const BorderSide(color: TemaApp.borde),
+            minimumSize: const Size.fromHeight(48),
+          ),
+        ),
+      ],
     );
   }
 
@@ -160,6 +266,18 @@ class _AjustesScreenState extends State<AjustesScreen> {
         const SizedBox(width: 8),
         Expanded(child: Text(_mensajeEstado, style: TextStyle(color: color))),
       ],
+    );
+  }
+
+  Widget _tarjeta(Widget hijo) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: TemaApp.borde),
+      ),
+      child: hijo,
     );
   }
 
