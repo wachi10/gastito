@@ -56,7 +56,13 @@ class AppDrawer extends StatelessWidget {
               texto: 'Resumen por categoría',
               ruta: Rutas.resumen,
             ),
-            // NUEVO (paso 9): opción para abrir Ajustes.
+            // NUEVO (paso 11): personas y deudas.
+            _opcion(
+              context,
+              icono: Icons.people_outline,
+              texto: 'Personas',
+              ruta: Rutas.personas,
+            ),
             _opcion(
               context,
               icono: Icons.settings_outlined,

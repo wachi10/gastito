@@ -23,6 +23,12 @@ class Formato {
     return '${fecha.day} ${_mesesCortos[fecha.month - 1]}';
   }
 
+  /// Ejemplo: "29 de noviembre de 2026".
+  static String fechaCompleta(DateTime fecha) {
+    final mes = _meses[fecha.month - 1].toLowerCase();
+    return '${fecha.day} de $mes de ${fecha.year}';
+  }
+
   /// Ejemplo: "17 de noviembre de 2026 · 21:39".
   static String fechaHora(DateTime fecha) {
     final mes = _meses[fecha.month - 1].toLowerCase();
