@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/api_cliente.dart';
+import '../data/categoria_repository.dart'; // NUEVO (paso 13)
+import '../data/database_helper.dart'; // NUEVO (paso 13)
 import '../data/usuario_api.dart';
 import '../rutas.dart';
 import '../services/preferencias_service.dart';
@@ -95,6 +97,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
       // Guardamos la sesión en SharedPreferences para no pedirla otra vez.
       await _preferencias.guardarSesion(usuario);
+
+      // NUEVO (paso 13): preparamos los datos locales de ESTA cuenta.
+      try {
+        // Los datos de antes de la versión 3 pasan a ser de esta cuenta.
+        await DatabaseHelper.instancia.asignarDatosSinUsuario(usuario.id);
+        // Cargamos sus categorías personalizadas.
+        await CategoriaRepository().cargarEnCatalogo();
+      } catch (error) {
+        debugPrint('[Login] No se pudieron preparar los datos locales: $error');
+      }
 
       if (!mounted) return;
       // pushNamedAndRemoveUntil abre la lista y BORRA la pila anterior:

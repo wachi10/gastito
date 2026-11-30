@@ -61,6 +61,13 @@ class PreferenciasService {
     );
   }
 
+  /// Solo el id del usuario que inició sesión (o null si no hay sesión).
+  /// Lo usan los repositorios de SQLite para filtrar los datos por cuenta.
+  Future<int?> obtenerUsuarioId() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_claveUsuarioId);
+  }
+
   Future<void> cerrarSesion() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_claveUsuarioId);

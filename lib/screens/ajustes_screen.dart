@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/api_cliente.dart';
+import '../models/categorias.dart'; // NUEVO (paso 13)
 import '../models/usuario.dart';
 import '../rutas.dart';
 import '../services/preferencias_service.dart';
@@ -26,7 +27,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
   bool? _conectado; // null = todavía no se ha probado.
   String _mensajeEstado = '';
 
-  Usuario? _usuario; // NUEVO (paso 10): la sesión actual (null si no hay).
+  Usuario? _usuario; // La sesión actual (null si no hay).
 
   @override
   void initState() {
@@ -97,7 +98,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
     }
   }
 
-  // ---------------- NUEVO (paso 10): Cuenta ----------------
+  // ---------------- Cuenta ----------------
 
   Future<void> _cerrarSesion() async {
     final confirmado = await showDialog<bool>(
@@ -122,6 +123,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
     if (confirmado != true) return;
 
     await _preferencias.cerrarSesion();
+    // NUEVO (paso 13): olvidamos las categorías de esta cuenta.
+    Categorias.establecerPersonalizadas(const []);
+
     if (!mounted) return;
     // Volvemos al login y borramos la pila: "Atrás" ya no regresa a la app.
     Navigator.pushNamedAndRemoveUntil(context, Rutas.login, (ruta) => false);
@@ -181,11 +185,11 @@ class _AjustesScreenState extends State<AjustesScreen> {
           ),
           const SizedBox(height: 24),
 
-          // --- NUEVO (paso 10): Cuenta ---
+          // --- Cuenta ---
           _etiqueta('Cuenta'),
           _tarjeta(_seccionCuenta()),
 
-          // PASO 13: aquí irán "Respaldo" y "Exportar a CSV".
+          // PASO 16: aquí irán "Respaldo" y "Exportar a CSV".
         ],
       ),
     );

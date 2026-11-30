@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'data/categoria_repository.dart'; // NUEVO (paso 12)
+import 'data/categoria_repository.dart';
+import 'data/database_helper.dart'; // NUEVO (paso 13)
 import 'rutas.dart';
 import 'screens/ajustes_screen.dart';
-import 'screens/categoria_form_screen.dart'; // NUEVO (paso 12)
-import 'screens/categorias_screen.dart'; // NUEVO (paso 12)
+import 'screens/categoria_form_screen.dart';
+import 'screens/categorias_screen.dart';
 import 'screens/detalle_movimiento_screen.dart';
 import 'screens/deuda_form_screen.dart';
 import 'screens/lista_movimientos_screen.dart';
@@ -23,17 +24,23 @@ Future<void> main() async {
   // Necesario para usar SharedPreferences y SQLite antes de runApp.
   WidgetsFlutterBinding.ensureInitialized();
 
-  // NUEVO (paso 12): carga las categorías personalizadas desde SQLite.
-  // Aquí también se ejecuta la migración a la versión 2 la primera vez.
-  // Si fallara, la app sigue funcionando solo con las predeterminadas.
-  try {
-    await CategoriaRepository().cargarEnCatalogo();
-  } catch (error) {
-    debugPrint('[main] No se pudieron cargar las categorías: $error');
+  // 1. ¿Hay una sesión guardada? (SharedPreferences)
+  final sesion = await PreferenciasService().obtenerSesion();
+
+  // 2. Si la hay, preparamos los datos de esa cuenta en SQLite.
+  //    (Aquí también se ejecuta la migración de versión la primera vez.)
+  if (sesion != null) {
+    try {
+      // Los datos de antes de la versión 3 pasan a ser de esta cuenta.
+      await DatabaseHelper.instancia.asignarDatosSinUsuario(sesion.id);
+      // Sus categorías personalizadas.
+      await CategoriaRepository().cargarEnCatalogo();
+    } catch (error) {
+      // Si fallara, la app sigue funcionando con las categorías predeterminadas.
+      debugPrint('[main] No se pudieron preparar los datos locales: $error');
+    }
   }
 
-  // Revisamos si hay una sesión guardada para decidir la primera pantalla.
-  final sesion = await PreferenciasService().obtenerSesion();
   runApp(GastitoApp(haySesion: sesion != null));
 }
 
@@ -88,7 +95,6 @@ class GastitoApp extends StatelessWidget {
         Rutas.personaForm: (context) => const PersonaFormScreen(),
         Rutas.personaDetalle: (context) => const PersonaDetalleScreen(),
         Rutas.deudaForm: (context) => const DeudaFormScreen(),
-        // NUEVO (paso 12)
         Rutas.categorias: (context) => const CategoriasScreen(),
         Rutas.categoriaForm: (context) => const CategoriaFormScreen(),
       },
