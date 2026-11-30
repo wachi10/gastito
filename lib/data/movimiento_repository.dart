@@ -88,6 +88,55 @@ class MovimientoRepository {
     }
   }
 
+  /// NUEVO (paso 16): todos los movimientos de la cuenta (para respaldar o exportar).
+  Future<List<Movimiento>> listarTodos() async {
+    try {
+      final usuarioId = await _usuarioId();
+      final db = await _dbHelper.database;
+      final filas = await db.query(
+        DatabaseHelper.tablaMovimientos,
+        where: 'usuario_id = ?',
+        whereArgs: [usuarioId],
+        orderBy: 'fecha DESC',
+      );
+      return filas.map((fila) => Movimiento.fromMap(fila)).toList();
+    } on DatosException {
+      rethrow;
+    } on DatabaseException catch (e, stackTrace) {
+      _registrarError('listarTodos', e, stackTrace);
+      throw DatosException('No se pudieron leer los movimientos.');
+    }
+  }
+
+  /// NUEVO (paso 16): reemplaza TODOS los movimientos de la cuenta por otros
+  /// (al restaurar un respaldo). Va en una transacción: si algo falla a la
+  /// mitad, no se borra nada.
+  Future<void> reemplazarTodos(List<Movimiento> movimientos) async {
+    try {
+      final usuarioId = await _usuarioId();
+      final db = await _dbHelper.database;
+
+      await db.transaction((txn) async {
+        await txn.delete(
+          DatabaseHelper.tablaMovimientos,
+          where: 'usuario_id = ?',
+          whereArgs: [usuarioId],
+        );
+        for (final movimiento in movimientos) {
+          final fila = movimiento.toMap();
+          fila.remove('id'); // SQLite les asigna ids nuevos.
+          fila['usuario_id'] = usuarioId;
+          await txn.insert(DatabaseHelper.tablaMovimientos, fila);
+        }
+      });
+    } on DatosException {
+      rethrow;
+    } on DatabaseException catch (e, stackTrace) {
+      _registrarError('reemplazarTodos', e, stackTrace);
+      throw DatosException('No se pudo restaurar el respaldo.');
+    }
+  }
+
   /// Devuelve los movimientos de un mes, del más reciente al más antiguo.
   Future<List<Movimiento>> obtenerPorMes(DateTime mes) async {
     try {
