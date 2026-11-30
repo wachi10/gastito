@@ -56,6 +56,13 @@ class AppDrawer extends StatelessWidget {
               texto: 'Resumen por categoría',
               ruta: Rutas.resumen,
             ),
+            // NUEVO (paso 9): opción para abrir Ajustes.
+            _opcion(
+              context,
+              icono: Icons.settings_outlined,
+              texto: 'Ajustes',
+              ruta: Rutas.ajustes,
+            ),
 
             const Spacer(), // Empuja lo siguiente hasta abajo.
             const Padding(
