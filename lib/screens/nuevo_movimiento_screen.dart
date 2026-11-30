@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../data/movimiento_repository.dart';
+import '../data/presupuesto_repository.dart'; // NUEVO (paso 14)
 import '../models/categorias.dart';
 import '../models/movimiento.dart';
 import '../services/dictado_parser.dart';
 import '../services/image_service.dart';
-import '../services/location_service.dart'; // NUEVO (paso 10)
+import '../services/location_service.dart';
 import '../services/voice_service.dart';
-import '../tema.dart'; // NUEVO (paso 10)
+import '../tema.dart';
+import '../utils/formato.dart'; // NUEVO (paso 14)
 import '../widgets/boton_dictado.dart';
 import '../widgets/selector_ticket.dart';
 
@@ -26,7 +28,7 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
   final MovimientoRepository _repositorio = MovimientoRepository();
   final ImageService _imageService = ImageService();
   final VoiceService _voiceService = VoiceService();
-  final LocationService _locationService = LocationService(); // NUEVO (paso 10)
+  final LocationService _locationService = LocationService();
 
   // Controladores y FocusNode: se crean en initState y se liberan en dispose
   // para evitar fugas de memoria (la "Regla de Oro" de S10).
@@ -38,16 +40,16 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
   late String _categoria;
   bool _guardando = false; // Evita guardar dos veces si tocan rápido el botón.
 
-  // Foto del ticket (paso 8)
+  // Foto del ticket
   String? _rutaImagen; // Ruta permanente de la foto, o null si no hay.
   bool _procesandoImagen = false; // Muestra el indicador mientras se copia.
   bool _guardado = false; // Para saber si al salir hay que borrar la foto.
 
-  // Dictado (paso 9)
+  // Dictado
   bool _escuchando = false;
   String _textoDictado = '';
 
-  // NUEVO (paso 10): ubicación
+  // Ubicación
   bool _guardarUbicacion = false; // Estado de la casilla.
   bool _obteniendoUbicacion = false; // Para el texto del botón Guardar.
 
@@ -108,7 +110,7 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
     return null;
   }
 
-  // ----- Foto del ticket (paso 8) -----
+  // ----- Foto del ticket -----
 
   Future<void> _seleccionarImagen({required bool desdeCamara}) async {
     setState(() => _procesandoImagen = true);
@@ -143,7 +145,7 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
     _imageService.eliminarImagen(rutaAnterior);
   }
 
-  // ----- Dictado (paso 9) -----
+  // ----- Dictado -----
 
   Future<void> _alternarDictado() async {
     // Si ya está escuchando, el toque significa "terminé de hablar".
@@ -215,7 +217,7 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
         : 'Listo. Revisa los datos antes de guardar.');
   }
 
-  // ----- NUEVO (paso 10): Ubicación -----
+  // ----- Ubicación -----
 
   /// Al marcar la casilla, revisamos GPS y permiso EN ESE MOMENTO,
   /// para que el usuario sepa de inmediato si se podrá guardar el lugar.
@@ -265,6 +267,35 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
     );
   }
 
+  // ----- NUEVO (paso 14): Aviso de presupuesto -----
+
+  /// Avisa si con este gasto te acercas o rebasas el presupuesto
+  /// de su categoría.
+  Future<void> _avisarPresupuesto(Movimiento movimiento) async {
+    try {
+      final avance = await PresupuestoRepository().avanceDe(
+        categoria: movimiento.categoria,
+        fecha: movimiento.fecha,
+      );
+      if (avance == null || !mounted) return; // Esa categoría no tiene presupuesto.
+
+      if (avance.excedido) {
+        _mostrarMensaje(
+          'Te pasaste del presupuesto de ${movimiento.categoria}: llevas '
+              '${Formato.dinero(avance.gastado)} de ${Formato.dinero(avance.presupuesto.limite)}.',
+        );
+      } else if (avance.cercaDelLimite) {
+        _mostrarMensaje(
+          'Cuidado: ya usaste el ${avance.porcentaje}% de tu presupuesto de '
+              '${movimiento.categoria}.',
+        );
+      }
+    } catch (error) {
+      // El aviso es un extra: si falla, no debe impedir guardar.
+      debugPrint('[NuevoMovimiento] No se pudo revisar el presupuesto: $error');
+    }
+  }
+
   // ----- Guardar -----
 
   Future<void> _guardar() async {
@@ -274,7 +305,7 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
     FocusScope.of(context).unfocus(); // Oculta el teclado.
     setState(() => _guardando = true);
 
-    // 2. NUEVO (paso 10): obtener la ubicación si el usuario la pidió.
+    // 2. Obtener la ubicación si el usuario la pidió.
     //    Si falla, seguimos y guardamos sin ubicación.
     double? latitud;
     double? longitud;
@@ -304,14 +335,20 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
       descripcion: _descripcionController.text.trim(),
       fecha: DateTime.now(), // La fecha es siempre la del registro.
       rutaImagen: _rutaImagen,
-      latitud: latitud, // NUEVO (paso 10)
-      longitud: longitud, // NUEVO (paso 10)
+      latitud: latitud,
+      longitud: longitud,
     );
 
     // 4. Guardar con manejo de errores.
     try {
       await _repositorio.insertar(movimiento);
       _guardado = true; // La foto ya pertenece a un movimiento.
+
+      // NUEVO (paso 14): aviso de presupuesto (solo para gastos).
+      if (movimiento.tipo == Movimiento.tipoEgreso) {
+        await _avisarPresupuesto(movimiento);
+      }
+
       if (!mounted) return;
       // Regresamos a la lista avisando que sí se guardó (true).
       Navigator.pop(context, true);
@@ -429,7 +466,7 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
             ),
             const SizedBox(height: 8),
 
-            // --- Ticket (paso 8) ---
+            // --- Ticket ---
             _etiqueta('Ticket'),
             SelectorTicket(
               rutaImagen: _rutaImagen,
@@ -440,7 +477,7 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
             ),
             const SizedBox(height: 16),
 
-            // --- NUEVO (paso 10): Ubicación (S11: Checkbox) ---
+            // --- Ubicación (S11: Checkbox) ---
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,

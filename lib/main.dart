@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/categoria_repository.dart';
-import 'data/database_helper.dart'; // NUEVO (paso 13)
+import 'data/database_helper.dart';
 import 'rutas.dart';
 import 'screens/ajustes_screen.dart';
 import 'screens/categoria_form_screen.dart';
@@ -15,6 +15,8 @@ import 'screens/nuevo_movimiento_screen.dart';
 import 'screens/persona_detalle_screen.dart';
 import 'screens/persona_form_screen.dart';
 import 'screens/personas_screen.dart';
+import 'screens/presupuesto_form_screen.dart'; // NUEVO (paso 14)
+import 'screens/presupuestos_screen.dart'; // NUEVO (paso 14)
 import 'screens/resumen_screen.dart';
 import 'services/preferencias_service.dart';
 import 'tema.dart';
@@ -97,6 +99,9 @@ class GastitoApp extends StatelessWidget {
         Rutas.deudaForm: (context) => const DeudaFormScreen(),
         Rutas.categorias: (context) => const CategoriasScreen(),
         Rutas.categoriaForm: (context) => const CategoriaFormScreen(),
+        // NUEVO (paso 14)
+        Rutas.presupuestos: (context) => const PresupuestosScreen(),
+        Rutas.presupuestoForm: (context) => const PresupuestoFormScreen(),
       },
     );
   }

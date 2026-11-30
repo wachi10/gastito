@@ -16,7 +16,11 @@ class Rutas {
   static const String personaDetalle = '/personas/detalle';
   static const String deudaForm = '/deudas/formulario';
 
-  // NUEVO (paso 12): categorías.
+  // Categorías (paso 12).
   static const String categorias = '/categorias';
   static const String categoriaForm = '/categorias/formulario';
+
+  // NUEVO (paso 14): presupuestos.
+  static const String presupuestos = '/presupuestos';
+  static const String presupuestoForm = '/presupuestos/formulario';
 }
