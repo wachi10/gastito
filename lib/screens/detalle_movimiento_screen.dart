@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import '../data/movimiento_repository.dart';
 import '../models/categorias.dart';
 import '../models/movimiento.dart';
+import '../rutas.dart'; // NUEVO (paso 15)
 import '../services/image_service.dart';
 import '../tema.dart';
 import '../utils/formato.dart';
 import '../widgets/mapa_movimiento.dart';
 import '../widgets/movimiento_card.dart';
 
-/// Detalle de un movimiento: ticket, datos, mapa y opción de eliminar.
+/// Detalle de un movimiento: ticket, datos, mapa, editar y eliminar.
 class DetalleMovimientoScreen extends StatefulWidget {
   const DetalleMovimientoScreen({super.key});
 
@@ -25,7 +26,34 @@ class _DetalleMovimientoScreenState extends State<DetalleMovimientoScreen> {
   final ImageService _imageService = ImageService();
   bool _eliminando = false;
 
+  /// NUEVO (paso 15): el movimiento se guarda en el estado para poder
+  /// reemplazarlo cuando se edita.
+  Movimiento? _movimiento;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Recibimos el movimiento que envió la lista con "arguments" (S17).
+    if (_movimiento == null) {
+      final argumento = ModalRoute.of(context)?.settings.arguments;
+      if (argumento is Movimiento) {
+        _movimiento = argumento;
+      }
+    }
+  }
+
   // ---------------- Lógica ----------------
+
+  /// NUEVO (paso 15): abre el formulario en modo edición.
+  Future<void> _editar(Movimiento movimiento) async {
+    final actualizado =
+    await Navigator.pushNamed(context, Rutas.nuevo, arguments: movimiento);
+    if (!mounted) return;
+    // El formulario regresa el movimiento actualizado al guardar.
+    if (actualizado is Movimiento) {
+      setState(() => _movimiento = actualizado);
+    }
+  }
 
   Future<void> _confirmarEliminar(Movimiento movimiento) async {
     // Un diálogo de confirmación: borrar no se puede deshacer.
@@ -61,7 +89,7 @@ class _DetalleMovimientoScreenState extends State<DetalleMovimientoScreen> {
       await _imageService.eliminarImagen(movimiento.rutaImagen);
 
       if (!mounted) return;
-      // 3. Regresar a la lista avisando que se eliminó (true) para que recargue.
+      // 3. Regresar a la lista.
       Navigator.pop(context, true);
     } on DatosException catch (e) {
       if (!mounted) return;
@@ -76,9 +104,7 @@ class _DetalleMovimientoScreenState extends State<DetalleMovimientoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Recibimos el movimiento que envió la lista con "arguments" (S17).
-    final movimiento =
-    ModalRoute.of(context)?.settings.arguments as Movimiento?;
+    final movimiento = _movimiento;
 
     // Defensa: si por algún motivo no llegó, mostramos un mensaje en vez de fallar.
     if (movimiento == null) {
@@ -92,6 +118,12 @@ class _DetalleMovimientoScreenState extends State<DetalleMovimientoScreen> {
       appBar: AppBar(
         title: Text(movimiento.esIngreso ? 'Ingreso' : 'Egreso'),
         actions: [
+          // NUEVO (paso 15): editar.
+          IconButton(
+            tooltip: 'Editar',
+            onPressed: _eliminando ? null : () => _editar(movimiento),
+            icon: const Icon(Icons.edit_outlined),
+          ),
           IconButton(
             tooltip: 'Eliminar',
             onPressed: _eliminando ? null : () => _confirmarEliminar(movimiento),
@@ -153,8 +185,6 @@ class _DetalleMovimientoScreenState extends State<DetalleMovimientoScreen> {
 
           // --- Ubicación ---
           _etiqueta('Ubicación'),
-          // "if / else" dentro de una lista de widgets: Dart permite elegir
-          // cuál widget agregar según una condición.
           if (movimiento.tieneUbicacion)
             MapaMovimiento(
               latitud: movimiento.latitud!,

@@ -56,6 +56,38 @@ class MovimientoRepository {
     }
   }
 
+  /// NUEVO (paso 15): guarda los cambios de un movimiento existente.
+  Future<void> actualizar(Movimiento movimiento) async {
+    try {
+      final usuarioId = await _usuarioId();
+      final db = await _dbHelper.database;
+
+      final fila = movimiento.toMap();
+      fila.remove('id'); // El id nunca cambia.
+      fila['usuario_id'] = usuarioId;
+
+      // UPDATE ... WHERE id = ? AND usuario_id = ?
+      // (solo se puede editar un movimiento de la cuenta actual).
+      final cambiados = await db.update(
+        DatabaseHelper.tablaMovimientos,
+        fila,
+        where: 'id = ? AND usuario_id = ?',
+        whereArgs: [movimiento.id, usuarioId],
+      );
+      if (cambiados == 0) {
+        throw DatosException('El movimiento ya no existe.');
+      }
+    } on DatosException {
+      rethrow;
+    } on DatabaseException catch (e, stackTrace) {
+      _registrarError('actualizar', e, stackTrace);
+      throw DatosException('No se pudo actualizar el movimiento.');
+    } catch (e, stackTrace) {
+      _registrarError('actualizar', e, stackTrace);
+      throw DatosException('Ocurrió un error inesperado al actualizar.');
+    }
+  }
+
   /// Devuelve los movimientos de un mes, del más reciente al más antiguo.
   Future<List<Movimiento>> obtenerPorMes(DateTime mes) async {
     try {

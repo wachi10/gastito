@@ -77,9 +77,9 @@ class _ListaMovimientosScreenState extends State<ListaMovimientosScreen> {
   }
 
   /// Abre el detalle enviando el movimiento como argumento (S17).
-  /// Si regresa "true", el movimiento se eliminó y recargamos.
+  /// Al regresar recargamos siempre: el movimiento pudo editarse o eliminarse.
   Future<void> _irADetalle(Movimiento movimiento) async {
-    final eliminado = await Navigator.pushNamed(
+    await Navigator.pushNamed(
       context,
       Rutas.detalle,
       arguments: movimiento,
@@ -87,12 +87,12 @@ class _ListaMovimientosScreenState extends State<ListaMovimientosScreen> {
 
     if (!mounted) return;
 
-    if (eliminado == true) {
-      setState(() {
-        _cargarMovimientos();
-      });
-    }
+    setState(() {
+      _cargarMovimientos();
+    });
   }
+
+  
 
   // ---------------- Interfaz ----------------
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/movimiento_repository.dart';
-import '../data/presupuesto_repository.dart'; // NUEVO (paso 14)
+import '../data/presupuesto_repository.dart';
 import '../models/categorias.dart';
 import '../models/movimiento.dart';
 import '../services/dictado_parser.dart';
@@ -9,11 +9,14 @@ import '../services/image_service.dart';
 import '../services/location_service.dart';
 import '../services/voice_service.dart';
 import '../tema.dart';
-import '../utils/formato.dart'; // NUEVO (paso 14)
+import '../utils/formato.dart';
 import '../widgets/boton_dictado.dart';
 import '../widgets/selector_ticket.dart';
 
-/// Formulario para registrar un ingreso o un egreso.
+/// Formulario para registrar o EDITAR un ingreso o un egreso.
+///
+/// NUEVO (paso 15): si recibe un Movimiento como argumento, edita;
+/// si no recibe nada, crea uno nuevo.
 class NuevoMovimientoScreen extends StatefulWidget {
   const NuevoMovimientoScreen({super.key});
 
@@ -36,12 +39,18 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
   late final TextEditingController _descripcionController;
   late final FocusNode _descripcionFocus;
 
+  // NUEVO (paso 15): edición.
+  Movimiento? _movimientoEditado; // null = movimiento nuevo.
+  bool _argumentosLeidos = false;
+
   String _tipo = Movimiento.tipoEgreso; // Por defecto, la mayoría son gastos.
   late String _categoria;
+  DateTime _fecha = DateTime.now(); // NUEVO (paso 15): fecha elegible.
   bool _guardando = false; // Evita guardar dos veces si tocan rápido el botón.
 
   // Foto del ticket
   String? _rutaImagen; // Ruta permanente de la foto, o null si no hay.
+  String? _rutaImagenOriginal; // NUEVO (paso 15): la foto que ya tenía al editar.
   bool _procesandoImagen = false; // Muestra el indicador mientras se copia.
   bool _guardado = false; // Para saber si al salir hay que borrar la foto.
 
@@ -50,8 +59,11 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
   String _textoDictado = '';
 
   // Ubicación
-  bool _guardarUbicacion = false; // Estado de la casilla.
+  bool _guardarUbicacion = false; // Movimiento nuevo: tomar la ubicación actual.
+  bool _conservarUbicacion = true; // NUEVO (paso 15): al editar, conservarla o quitarla.
   bool _obteniendoUbicacion = false; // Para el texto del botón Guardar.
+
+  bool get _editando => _movimientoEditado != null;
 
   @override
   void initState() {
@@ -62,11 +74,33 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
     _categoria = Categorias.egresos.first.nombre; // "Comida"
   }
 
+  /// NUEVO (paso 15): si llegó un movimiento, llenamos el formulario con él.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_argumentosLeidos) return;
+    _argumentosLeidos = true;
+
+    final argumento = ModalRoute.of(context)?.settings.arguments;
+    if (argumento is Movimiento) {
+      _movimientoEditado = argumento;
+      _tipo = argumento.tipo;
+      _categoria = argumento.categoria;
+      _fecha = argumento.fecha;
+      _descripcionController.text = argumento.descripcion;
+      _montoController.text = argumento.monto == argumento.monto.roundToDouble()
+          ? argumento.monto.toStringAsFixed(0)
+          : argumento.monto.toStringAsFixed(2);
+      _rutaImagen = argumento.rutaImagen;
+      _rutaImagenOriginal = argumento.rutaImagen;
+    }
+  }
+
   @override
   void dispose() {
-    // Si el usuario tomó una foto pero salió sin guardar,
-    // la borramos para no dejar archivos huérfanos ocupando espacio (S24).
-    if (!_guardado && _rutaImagen != null) {
+    // Si salió sin guardar y había una foto NUEVA, la borramos para no dejar
+    // archivos huérfanos (S24). La foto original del movimiento no se toca.
+    if (!_guardado && _rutaImagen != null && _rutaImagen != _rutaImagenOriginal) {
       _imageService.eliminarImagen(_rutaImagen);
     }
 
@@ -110,6 +144,32 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
     return null;
   }
 
+  // ----- NUEVO (paso 15): Fecha -----
+
+  /// Selector de fecha. Regla: no se permiten fechas futuras.
+  Future<void> _elegirFecha() async {
+    final elegida = await showDatePicker(
+      context: context,
+      initialDate: _fecha,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(), // No se puede elegir un día después de hoy.
+      helpText: 'Fecha del movimiento',
+    );
+    if (elegida == null) return; // Canceló.
+
+    setState(() {
+      // Cambiamos el día pero conservamos la hora que ya tenía.
+      _fecha = DateTime(
+        elegida.year,
+        elegida.month,
+        elegida.day,
+        _fecha.hour,
+        _fecha.minute,
+        _fecha.second,
+      );
+    });
+  }
+
   // ----- Foto del ticket -----
 
   Future<void> _seleccionarImagen({required bool desdeCamara}) async {
@@ -142,7 +202,11 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
   void _quitarImagen() {
     final rutaAnterior = _rutaImagen;
     setState(() => _rutaImagen = null);
-    _imageService.eliminarImagen(rutaAnterior);
+    // NUEVO (paso 15): la foto ORIGINAL no se borra todavía; se borra solo si
+    // el usuario guarda los cambios. Una foto nueva sí se borra de inmediato.
+    if (rutaAnterior != _rutaImagenOriginal) {
+      _imageService.eliminarImagen(rutaAnterior);
+    }
   }
 
   // ----- Dictado -----
@@ -267,7 +331,7 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
     );
   }
 
-  // ----- NUEVO (paso 14): Aviso de presupuesto -----
+  // ----- Aviso de presupuesto (paso 14) -----
 
   /// Avisa si con este gasto te acercas o rebasas el presupuesto
   /// de su categoría.
@@ -305,12 +369,19 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
     FocusScope.of(context).unfocus(); // Oculta el teclado.
     setState(() => _guardando = true);
 
-    // 2. Obtener la ubicación si el usuario la pidió.
-    //    Si falla, seguimos y guardamos sin ubicación.
+    // 2. Ubicación.
     double? latitud;
     double? longitud;
 
-    if (_guardarUbicacion) {
+    if (_editando) {
+      // NUEVO (paso 15): al editar, solo se conserva o se quita la que ya tenía.
+      if (_conservarUbicacion) {
+        latitud = _movimientoEditado!.latitud;
+        longitud = _movimientoEditado!.longitud;
+      }
+    } else if (_guardarUbicacion) {
+      // Movimiento nuevo: se toma la ubicación actual.
+      // Si falla, seguimos y guardamos sin ubicación.
       setState(() => _obteniendoUbicacion = true);
       try {
         final coordenadas = await _locationService.obtenerUbicacion();
@@ -329,11 +400,12 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
 
     // 3. Armar el objeto con los datos del formulario.
     final movimiento = Movimiento(
+      id: _movimientoEditado?.id, // NUEVO (paso 15): con id = edición.
       tipo: _tipo,
       monto: _leerMonto(_montoController.text)!,
       categoria: _categoria,
       descripcion: _descripcionController.text.trim(),
-      fecha: DateTime.now(), // La fecha es siempre la del registro.
+      fecha: _fecha, // NUEVO (paso 15): la fecha elegida.
       rutaImagen: _rutaImagen,
       latitud: latitud,
       longitud: longitud,
@@ -341,17 +413,27 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
 
     // 4. Guardar con manejo de errores.
     try {
-      await _repositorio.insertar(movimiento);
+      if (_editando) {
+        await _repositorio.actualizar(movimiento); // NUEVO (paso 15)
+      } else {
+        await _repositorio.insertar(movimiento);
+      }
       _guardado = true; // La foto ya pertenece a un movimiento.
 
-      // NUEVO (paso 14): aviso de presupuesto (solo para gastos).
+      // NUEVO (paso 15): si se cambió o quitó la foto original, ahora sí se borra.
+      if (_rutaImagenOriginal != null && _rutaImagenOriginal != _rutaImagen) {
+        _imageService.eliminarImagen(_rutaImagenOriginal);
+      }
+
+      // Aviso de presupuesto (solo para gastos).
       if (movimiento.tipo == Movimiento.tipoEgreso) {
         await _avisarPresupuesto(movimiento);
       }
 
       if (!mounted) return;
-      // Regresamos a la lista avisando que sí se guardó (true).
-      Navigator.pop(context, true);
+      // Nuevo: regresamos true. Edición: regresamos el movimiento actualizado
+      // para que el detalle se muestre con los datos nuevos.
+      Navigator.pop(context, _editando ? movimiento : true);
     } on DatosException catch (e) {
       if (!mounted) return;
       setState(() => _guardando = false);
@@ -367,7 +449,9 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
     final ocupado = _guardando || _procesandoImagen || _escuchando;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo movimiento')),
+      appBar: AppBar(
+        title: Text(_editando ? 'Editar movimiento' : 'Nuevo movimiento'),
+      ),
       body: Form(
         key: _formKey,
         // ListView permite hacer scroll cuando el teclado tapa los campos (S14).
@@ -452,6 +536,25 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
             ),
             const SizedBox(height: 16),
 
+            // --- NUEVO (paso 15): Fecha (selector de fecha) ---
+            _etiqueta('Fecha'),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: TemaApp.borde),
+              ),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.calendar_today_outlined),
+                title: Text(Formato.fechaCompleta(_fecha)),
+                trailing: const Text('Cambiar', style: TextStyle(color: TemaApp.verde)),
+                onTap: ocupado ? null : _elegirFecha,
+              ),
+            ),
+            const SizedBox(height: 16),
+
             // --- Descripción (opcional) ---
             _etiqueta('Descripción'),
             TextFormField(
@@ -477,24 +580,8 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
             ),
             const SizedBox(height: 16),
 
-            // --- Ubicación (S11: Checkbox) ---
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: TemaApp.borde),
-              ),
-              child: CheckboxListTile(
-                value: _guardarUbicacion,
-                onChanged: ocupado ? null : _cambiarGuardarUbicacion,
-                secondary: const Icon(Icons.location_on_outlined),
-                title: const Text('Guardar ubicación'),
-                subtitle: const Text('Registra dónde hiciste este movimiento'),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
+            // --- Ubicación ---
+            _seccionUbicacion(ocupado),
 
             const SizedBox(height: 24),
 
@@ -517,10 +604,67 @@ class _NuevoMovimientoScreenState extends State<NuevoMovimientoScreen> {
                       : 'Guardando…'),
                 ],
               )
-                  : const Text('Guardar'),
+                  : Text(_editando ? 'Guardar cambios' : 'Guardar'),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Nuevo: casilla para tomar la ubicación actual.
+  /// Edición (paso 15): conservar o quitar la ubicación que ya tenía.
+  Widget _seccionUbicacion(bool ocupado) {
+    final decoracion = BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: TemaApp.borde),
+    );
+
+    if (_editando) {
+      final teniaUbicacion = _movimientoEditado!.tieneUbicacion;
+      if (!teniaUbicacion) {
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: decoracion,
+          child: const Row(
+            children: [
+              Icon(Icons.location_off_outlined, color: TemaApp.textoSecundario),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Este movimiento no tiene ubicación guardada.',
+                  style: TextStyle(color: TemaApp.textoSecundario),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return Container(
+        decoration: decoracion,
+        child: CheckboxListTile(
+          value: _conservarUbicacion,
+          onChanged: ocupado
+              ? null
+              : (valor) => setState(() => _conservarUbicacion = valor ?? false),
+          secondary: const Icon(Icons.location_on_outlined),
+          title: const Text('Conservar ubicación'),
+          subtitle: const Text('Desmárcala para quitar la ubicación guardada'),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: decoracion,
+      child: CheckboxListTile(
+        value: _guardarUbicacion,
+        onChanged: ocupado ? null : _cambiarGuardarUbicacion,
+        secondary: const Icon(Icons.location_on_outlined),
+        title: const Text('Guardar ubicación'),
+        subtitle: const Text('Registra dónde hiciste este movimiento'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     );
   }
