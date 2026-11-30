@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/api_cliente.dart';
-import '../data/categoria_repository.dart'; // NUEVO (paso 13)
-import '../data/database_helper.dart'; // NUEVO (paso 13)
+import '../data/categoria_repository.dart';
+import '../data/database_helper.dart';
 import '../data/usuario_api.dart';
 import '../rutas.dart';
 import '../services/preferencias_service.dart';
@@ -98,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // Guardamos la sesión en SharedPreferences para no pedirla otra vez.
       await _preferencias.guardarSesion(usuario);
 
-      // NUEVO (paso 13): preparamos los datos locales de ESTA cuenta.
+      // Preparamos los datos locales de ESTA cuenta (paso 13).
       try {
         // Los datos de antes de la versión 3 pasan a ser de esta cuenta.
         await DatabaseHelper.instancia.asignarDatosSinUsuario(usuario.id);
@@ -147,19 +147,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // --- Encabezado ---
+                  // NUEVO (paso 17): logo de la app (imagen en assets/images).
                   Center(
-                    child: Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        color: TemaApp.verde.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.account_balance_wallet_outlined,
-                        size: 44,
-                        color: TemaApp.verde,
-                      ),
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      width: 96,
+                      height: 96,
                     ),
                   ),
                   const SizedBox(height: 16),

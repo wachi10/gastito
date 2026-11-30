@@ -92,19 +92,16 @@ class _ListaMovimientosScreenState extends State<ListaMovimientosScreen> {
     });
   }
 
-  
-
   // ---------------- Interfaz ----------------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Gastito'),
-      ),
+      appBar: AppBar(title: const Text('Gastito')),
       drawer: const AppDrawer(rutaActual: Rutas.inicio),
       body: Column(
         children: [
+          // ‹ Noviembre 2026 › (widget reutilizable, también lo usa el Resumen).
           SelectorMes(mes: _mesSeleccionado, onCambiar: _cambiarMes),
           // Expanded: la lista ocupa todo el espacio que sobra.
           Expanded(child: _construirContenido()),
@@ -117,8 +114,6 @@ class _ListaMovimientosScreenState extends State<ListaMovimientosScreen> {
       ),
     );
   }
-
-
 
   /// Muestra carga, error, vacío o la lista, según el estado del Future (S18).
   Widget _construirContenido() {
@@ -152,7 +147,7 @@ class _ListaMovimientosScreenState extends State<ListaMovimientosScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
             children: [
               BalanceMes(resumen: resumen),
-              const SizedBox(height: 56),
+              const SizedBox(height: 32),
               const _VistaVacia(),
             ],
           );
@@ -186,26 +181,27 @@ class _ListaMovimientosScreenState extends State<ListaMovimientosScreen> {
   }
 }
 
-/// Mensaje cuando el mes no tiene movimientos.
+/// Mensaje cuando el mes no tiene movimientos, con una ilustración.
+/// NUEVO (paso 17): usa una imagen propia en lugar de un ícono.
 class _VistaVacia extends StatelessWidget {
   const _VistaVacia();
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       children: [
-        Icon(
-          Icons.receipt_long_outlined,
-          size: 64,
-          color: TemaApp.textoSecundario,
+        // Ilustración propia (assets/images/sin_movimientos.png).
+        Image.asset(
+          'assets/images/sin_movimientos.png',
+          height: 160,
         ),
-        SizedBox(height: 12),
-        Text(
+        const SizedBox(height: 12),
+        const Text(
           'Aún no hay movimientos este mes',
           style: TextStyle(fontSize: 16, color: TemaApp.textoPrincipal),
         ),
-        SizedBox(height: 4),
-        Text(
+        const SizedBox(height: 4),
+        const Text(
           'Toca + para agregar el primero',
           style: TextStyle(color: TemaApp.textoSecundario),
         ),

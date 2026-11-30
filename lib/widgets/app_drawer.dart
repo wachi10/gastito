@@ -22,23 +22,33 @@ class AppDrawer extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- Encabezado ---
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 24, 24, 4),
-              child: Text(
-                'Gastito',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  color: TemaApp.verde,
-                ),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 0, 24, 16),
-              child: Text(
-                'Tus finanzas, sin complicaciones',
-                style: TextStyle(color: TemaApp.textoSecundario),
+            // --- Encabezado con el logo (paso 17) ---
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+              child: Row(
+                children: [
+                  Image.asset('assets/images/logo.png', width: 44, height: 44),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Gastito',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: TemaApp.verde,
+                          ),
+                        ),
+                        Text(
+                          'Tus finanzas, sin complicaciones',
+                          style: TextStyle(color: TemaApp.textoSecundario, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             const Divider(),
@@ -56,7 +66,6 @@ class AppDrawer extends StatelessWidget {
               texto: 'Resumen por categoría',
               ruta: Rutas.resumen,
             ),
-            // NUEVO (paso 14): presupuestos.
             _opcion(
               context,
               icono: Icons.savings_outlined,

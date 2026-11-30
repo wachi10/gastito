@@ -9,7 +9,7 @@
     <!-- Micrófono: para el dictado por voz -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application
-        android:label="gastito"
+        android:label="Gastito"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
